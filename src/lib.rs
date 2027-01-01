@@ -2,6 +2,7 @@
 pub mod draw;
 pub mod lunar;
 pub mod model;
+pub mod places;
 pub mod pop;
 pub mod scene;
 pub mod ui;

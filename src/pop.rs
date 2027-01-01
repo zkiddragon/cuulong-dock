@@ -5,8 +5,8 @@ use resvg::tiny_skia::{Pixmap, PixmapMut, PixmapPaint, Transform};
 pub const M: f32 = 18.; // lề chừa cho bóng đổ
 const MAX_H: f32 = 430.;
 #[derive(Clone, Debug, PartialEq)]
-pub enum Pa { None, Key(&'static str), Task, Admin(String), Import, App(String), Prof(String), ProfMove(String, bool), Profs(usize), Peek, New(String), Close(Vec<isize>), Unpin(String), Pin(String, usize), Show(isize), CloseOne(isize), Settings, Minutes(u32), ResetTimer, Bin, Empty, Month(i32), Vol, Mute, Count(usize), Size(&'static str), Motion(&'static str), Light(&'static str), Theme(&'static str), Flip(&'static str), Feat(&'static str, i32), Add, CityBox, CityGo, Quit }
-enum K { Menu(Vec<(String, Pa)>), Wins(Vec<Win>), Profs, Apps, Cal(i32), Weather, Volume, Settings }
+pub enum Pa { None, Key(&'static str), Task, Admin(String), Import, App(String), Prof(String), ProfMove(String, bool), Profs(usize), Peek, New(String), Close(Vec<isize>), Unpin(String), Pin(String, usize), Show(isize), CloseOne(isize), Kill(String), AmbVol, AmbFlip, Settings, Minutes(u32), ResetTimer, Bin, Empty, Month(i32), Vol, Mute, Count(usize), Size(&'static str), Motion(&'static str), Light(&'static str), Theme(&'static str), Flip(&'static str), Feat(&'static str, i32), Add, CityBox, CityGo, Quit }
+enum K { Menu(Vec<(String, Pa)>), Wins(Vec<Win>), Profs, Apps, Cal(i32), Weather, Volume, Amb, Settings }
 pub struct Pop { kind: K, pub owner: String, at: Option<f32>, pub w: f32, pub h: f32, full_h: f32, scroll: f32, hits: Vec<(f32, f32, f32, f32, Pa)>, mouse: Option<(f32, f32)>, pub dirty: bool, pub a: f32, input: String, typing: bool, sliding: bool, thumbs: Vec<Pixmap>, cache: Option<Pixmap> }
 
 impl Pop {
@@ -17,6 +17,7 @@ impl Pop {
     pub fn cal() -> Pop { Self::mk(K::Cal(0), "clock") }
     pub fn weather() -> Pop { Self::mk(K::Weather, "weather") }
     pub fn volume() -> Pop { Self::mk(K::Volume, "volume") }
+    pub fn amb() -> Pop { Self::mk(K::Amb, "amb") }
     pub fn settings(u: &Ui) -> Pop { let mut p = Self::mk(K::Settings, "settings"); p.input = u.cfg.city.name.clone(); p }
     pub fn menu(u: &Ui, id: Option<String>, n: usize, x: f32) -> Pop {
         let mut m: Vec<(String, Pa)> = vec![];
@@ -26,6 +27,9 @@ impl Pop {
                 if !i.starts_with("prof:") { m.push(("Chạy với quyền quản trị".into(), Pa::Admin(i.into()))); }
                 if i.starts_with("app:") { m.push(("Bỏ ghim".into(), Pa::Unpin(i.into()))) } else if let Some(k) = i.strip_prefix("run:") { m.push(("Ghim vào đảo này".into(), Pa::Pin(k.into(), n))) }
                 if let Some(d) = i.strip_prefix("prof:") { m.push(("Đưa lên đầu".into(), Pa::ProfMove(d.into(), true))); if !u.prof_split().1.is_empty() { m.push(("Cất vào nút +".into(), Pa::ProfMove(d.into(), false))); } }
+                // Giống taskbar: mấy món đóng app nằm dưới cùng, sát con trỏ
+                m.push(("Tùy chỉnh dock…".into(), Pa::Settings));
+                if u.can_kill(i) { m.push((if w.is_empty() { "Tắt hẳn (đang chạy ngầm)" } else { "Buộc tắt, mất phần chưa lưu" }.into(), Pa::Kill(i.into()))) }
                 if !w.is_empty() { m.push((if w.len() > 1 { format!("Đóng cả {} cửa sổ", w.len()) } else { "Đóng".into() }, Pa::Close(w.iter().map(|w| w.h).collect()))) } },
             Some("trash") => { m.push(("Mở thùng rác".into(), Pa::Bin)); if u.bin > 0 { m.push(("Dọn sạch thùng rác".into(), Pa::Empty)) } }
             Some("timer") => { for k in [5, 15, 25, 45, 60] { m.push((format!("{k} phút"), Pa::Minutes(k))) } m.push(("Đặt lại".into(), Pa::ResetTimer)) }
@@ -34,7 +38,7 @@ impl Pop {
         if id.is_none() || matches!(id.as_deref(), Some("start" | "taskview")) { m.push(("Xem tất cả cửa sổ".into(), Pa::Key("taskview"))); m.push(("Hiện màn hình chính".into(), Pa::Key("desktop"))); m.push(("Task Manager".into(), Pa::Task)); }
         if id.as_deref() == Some("clock") { m.push(("Mở thông báo Windows".into(), Pa::Key("notify"))); }
         if u.cfg.replace && !id.as_deref().map_or(false, is_app) { m.push(("Hiện taskbar gốc 15 giây".into(), Pa::Peek)); }
-        m.push(("Tùy chỉnh dock…".into(), Pa::Settings)); let mut p = Self::mk(K::Menu(m), "menu"); p.at = Some(id.map_or(x, |i| u.center(&i))); p
+        if !id.as_deref().map_or(false, is_app) { m.push(("Tùy chỉnh dock…".into(), Pa::Settings)); } let mut p = Self::mk(K::Menu(m), "menu"); p.at = Some(id.map_or(x, |i| u.center(&i))); p
     }
     pub fn tick(&mut self, dt: f32, mv: bool) -> bool { if self.a >= 1. { return false; } self.a = if mv { (self.a + dt * 6.).min(1.) } else { 1. }; true }
     pub fn wants_text(&self) -> bool { self.typing }
@@ -77,7 +81,7 @@ impl Ui {
     fn build(&self, p: &Pop, c: &mut Cv) -> (f32, f32, Vec<(f32, f32, f32, f32, Pa)>) {
         let mut b = B { c, hits: vec![], mouse: p.mouse.map(|m| (m.0, m.1 + p.scroll)), acc: self.pal().accent.clone() }; let (w, h);
         match &p.kind {
-            K::Menu(m) => { w = m.iter().map(|q| text_w(&q.0, 0, 13.)).fold(150., f32::max) + 34.; let mut y = 6.; for q in m { if b.hit(6., y, w - 12., 34., q.1.clone()) { b.c.rr(6., y, w - 12., 34., 10., white(0.09)); } b.c.text(&q.0, 17., y + 17., 0, 13., white(1.)); y += 34.; } h = y + 6.; }
+            K::Menu(m) => { w = m.iter().map(|q| text_w(&q.0, 0, 13.)).fold(150., f32::max) + 34.; let mut y = 6.; let mut line = false; for q in m { let red = matches!(q.1, Pa::Close(_) | Pa::Kill(_)); if red && !std::mem::replace(&mut line, true) { b.c.rr(14., y + 3., w - 28., 1., 0.5, white(0.14)); y += 7.; } if b.hit(6., y, w - 12., 34., q.1.clone()) { b.c.rr(6., y, w - 12., 34., 10., if red { col("#d64545", 0.85) } else { white(0.09) }); b.c.text(&q.0, 17., y + 17., 0, 13., white(1.)); } else { b.c.text(&q.0, 17., y + 17., 0, 13., if red { col("#ff9d94", 1.) } else { white(1.) }); } y += 34.; } h = y + 6.; }
             K::Wins(ws) => { w = ws.iter().map(|q| text_w(&q.title, 0, 13.)).fold(170., f32::max).min(290.) + 66.; let mut y = 6.; for q in ws { let hv = b.over(6., y, w - 12., 34.); if b.hit(w - 38., y + 5., 24., 24., Pa::CloseOne(q.h)) { b.c.rr(w - 38., y + 5., 24., 24., 7., white(0.2)); } b.hit(6., y, w - 12., 34., Pa::Show(q.h)); if hv { b.c.rr(6., y, w - 12., 34., 10., white(0.09)); } b.c.text(&elide(&q.title, 0, 13., w - 66.), 17., y + 17., 0, 13., white(1.)); b.c.icon(X, w - 32.5, y + 10.5, 13. / 18., 0.8); y += 34.; } h = y + 6.; }
             K::Profs => {
                 let v = self.prof_split().1; let two = v.len() > 7; let cw = 214.; w = if two { cw * 2. + 18. } else { cw + 12. }; let rows = if two { (v.len() + 1) / 2 } else { v.len() };
@@ -100,9 +104,11 @@ impl Ui {
                 h = 97. + rows as f32 * 40. + 10.;
             }
             K::Weather => { w = 290.; match &self.wx { None => { b.c.text("Chưa lấy được thời tiết.", 16., 26., 1, 13., white(1.)); b.c.text("Kiểm tra mạng, dock sẽ tự thử lại.", 16., 46., 0, 12., white(0.68)); h = 64.; } Some(x) => {
-                b.c.icon(&wx_icon(wx_name(x.code).1, x.day), 14., 12., 46. / 26., 1.); b.c.text(&elide(&format!("{}, {}°", x.city, x.temp.round()), 2, 15., 200.), 74., 27., 2, 15., white(1.)); b.c.text(&format!("Cảm giác {}°, độ ẩm {}%", x.feels.round(), x.hum), 74., 46., 0, 12., white(0.68));
-                let mut y = 88.; for d in &x.days { b.c.text(&d.0, 16., y, 0, 13., white(1.)); b.c.icon(&wx_icon(wx_name(d.1).1, true), 84., y - 12., 24. / 26., 1.); b.c.text(&format!("{}° đến {}°", d.2.round(), d.3.round()), 122., y, 0, 13., white(1.)); let t = format!("mưa {}%", d.4); b.c.text(&t, w - 16. - text_w(&t, 0, 12.), y, 0, 12., white(0.68)); y += 32.; } h = y - 6.; } } }
+                b.c.icon(&wx_icon(wx_name(x.code).1, x.day), 14., 12., 46. / 26., 1.); b.c.text(&elide(&format!("{}, {}°", x.city, x.temp.round()), 2, 15., 200.), 74., 27., 2, 15., white(1.)); b.c.text(&format!("{}, cảm giác {}°, ẩm {}%", wx_name(x.code).0, x.feels.round(), x.hum), 74., 46., 0, 12., white(0.68));
+                let mut y = 88.; for d in &x.days { b.c.text(&d.0, 16., y, 0, 13., white(1.)); b.c.icon(&wx_icon(wx_name(d.1).1, true), 84., y - 12., 24. / 26., 1.); b.c.text(&format!("{}° đến {}°", d.2.round(), d.3.round()), 122., y, 0, 13., white(1.)); let t = format!("mưa {}%", d.4); b.c.text(&t, w - 16. - text_w(&t, 0, 12.), y, 0, 12., white(0.68)); y += 32.; } if !x.at.is_empty() { b.c.text(&format!("Dự báo lúc {}. Đổi nơi trong Tùy chỉnh dock.", x.at), 16., y - 2., 0, 11., white(0.5)); y += 20.; } h = y - 6.; } } }
             K::Volume => { w = 264.; h = 56.; let (v, mt) = self.vol.unwrap_or((50, false)); if b.hit(12., 12., 32., 32., Pa::Mute) { b.c.rr(12., 12., 32., 32., 9., white(0.12)); } b.c.icon(if mt || v == 0 { MUTE } else { VOL }, 19., 19., 1., 1.); b.hit(46., 6., 164., 44., Pa::Vol); b.c.rr(54., 25., 148., 6., 3., white(0.18)); let k = 148. * v as f32 / 100.; b.c.rr(54., 25., k.max(6.), 6., 3., col(&b.acc.clone(), if mt { 0.4 } else { 1. })); b.c.rr(54. + k - 8., 20., 16., 16., 8., white(1.)); let t = format!("{v}%"); b.c.text(&t, w - 14. - text_w(&t, 1, 13.), 28., 1, 13., white(1.)); }
+            K::Amb => { w = 290.; h = 84.; let (v, on) = (self.cfg.snd_vol, self.cfg.snd); b.c.text("Tiếng sông nước", 16., 22., 1, 13., white(1.)); let acc = b.acc.clone(); b.hit(w - 60., 6., 54., 32., Pa::AmbFlip); let sx = w - 52.; b.c.rr(sx, 11., 38., 22., 11., if on { col(&acc, 1.) } else { white(0.17) }); b.c.rr(sx + if on { 19. } else { 3. }, 14., 16., 16., 8., if on { col("#17191f", 1.) } else { white(1.) });
+                b.hit(6., 40., 232., 40., Pa::AmbVol); b.c.rr(16., 57., 210., 6., 3., white(0.18)); let k = 210. * v as f32 / 100.; b.c.rr(16., 57., k.max(6.), 6., 3., col(&acc, if on { 1. } else { 0.4 })); b.c.rr(16. + k - 8., 52., 16., 16., 8., white(1.)); let t = format!("{v}%"); b.c.text(&t, w - 14. - text_w(&t, 1, 13.), 60., 1, 13., white(1.)); }
             K::Settings => { w = 470.; h = self.settings_body(p, &mut b, w); }
         }
         (w.round(), h.round(), b.hits)
@@ -121,15 +127,15 @@ impl Ui {
         for f in FEATS { let at = g.islands.iter().position(|a| a.iter().any(|i| i == f.0)).map_or(-1, |i| i as i32); let mut o = vec![("Ẩn".to_string(), Pa::Feat(f.0, -1), at < 0)]; for i in 0..g.islands.len() as i32 { o.push(((i + 1).to_string(), Pa::Feat(f.0, i), at == i)); } row(b, &mut y, f.1, o); y -= 3.; }
         if self.profiles.len() > 4 { row(b, &mut y, "Số profile Chrome hiện sẵn", [(4, "4"), (5, "5"), (6, "6"), (8, "8"), (99, "Hết")].iter().map(|q| (q.1.into(), Pa::Profs(q.0), g.profs == q.0)).collect()); }
         y += 8.; let bw = b.btn("Ghim thêm app…", x, y, Pa::Add); b.btn("Lấy lại app từ taskbar gốc", x + bw + 8., y, Pa::Import); y += 38.; b.c.text("Hoặc kéo icon, file, thư mục từ ngoài thả vào ghe.", x, y + 9., 0, 12., white(0.65)); y += 20.;
-        hd(b, &mut y, "Windows"); y = b.sw("Hình nền cùng tông với dock", "Tự đổi theo giờ và chủ đề. Tắt là trả hình nền cũ", g.wall, x, iw, y, Pa::Flip("wall")); y = b.sw("Ẩn taskbar của Windows", "Dock thay chỗ taskbar. Thoát dock là taskbar hiện lại", g.replace, x, iw, y, Pa::Flip("replace")); y = b.sw("Chừa chỗ cho dock", "Cửa sổ phóng to dừng ngay trên dock", g.reserve, x, iw, y, Pa::Flip("reserve")); y = b.sw("Mở cùng Windows", "", g.autostart, x, iw, y, Pa::Flip("autostart"));
+        hd(b, &mut y, "Windows"); y = b.sw("Hình nền cùng tông với dock", "Tự đổi theo giờ và chủ đề. Tắt là trả hình nền cũ", g.wall, x, iw, y, Pa::Flip("wall")); y = b.sw("Ẩn taskbar của Windows", "Dock thay chỗ taskbar. Thoát dock là taskbar hiện lại", g.replace, x, iw, y, Pa::Flip("replace")); y = b.sw("Chừa chỗ cho dock", "Cửa sổ phóng to dừng trên dock. Tắt là dock nằm đè lên", g.reserve, x, iw, y, Pa::Flip("reserve")); y = b.sw("Tự ẩn khi có cửa sổ phóng to", "Không chiếm chỗ nào. Đưa chuột xuống đáy màn hình là hiện", g.hide, x, iw, y, Pa::Flip("hide")); y = b.sw("Mở cùng Windows", "", g.autostart, x, iw, y, Pa::Flip("autostart"));
         hd(b, &mut y, "Thời tiết ở"); let bw = text_w("Đổi", 1, 13.) + 26.; b.hit(x, y, iw - bw - 8., 34., Pa::CityBox); b.c.rr(x, y, iw - bw - 8., 34., 10., white(0.09)); if p.typing { b.c.rr_line(x, y, iw - bw - 8., 34., 10., 1.5, col(&b.acc.clone(), 1.)); } let e = b.c.text(&p.input, x + 11., y + 17., 0, 13., white(1.)); if p.typing { b.c.rr(x + 12. + e, y + 9., 1.5, 16., 0.7, col(&b.acc.clone(), 1.)); } b.btn("Đổi", r - bw, y, Pa::CityGo); y += 52.;
         b.btn("Thoát dock", x, y, Pa::Quit); y + 52.
     }
 
     /* ---------- Thao tác ---------- */
-    pub fn pop_move(&mut self, x: f32, y: f32) { let Some(p) = &mut self.pop else { return }; let m = Some((x - M, y - M)); if p.mouse != m { p.mouse = m; p.dirty = true; } if p.sliding { let v = ((x - M - 54.) / 148. * 100.).round() as i32; self.set_vol(v); } }
+    pub fn pop_move(&mut self, x: f32, y: f32) { let Some(p) = &mut self.pop else { return }; let m = Some((x - M, y - M)); if p.mouse != m { p.mouse = m; p.dirty = true; } if p.sliding { if matches!(p.kind, K::Amb) { let v = ((x - M - 16.) / 210. * 100.).round() as i32; return self.snd_set(v.max(1)); } let v = ((x - M - 54.) / 148. * 100.).round() as i32; self.set_vol(v); } }
     pub fn pop_leave(&mut self) { if let Some(p) = &mut self.pop { p.mouse = None; p.dirty = true; } }
-    pub fn pop_wheel(&mut self, up: bool) { let Some(p) = &mut self.pop else { return }; if matches!(p.kind, K::Volume) { return self.set_vol(self.vol.map_or(50, |v| v.0) + if up { 4 } else { -4 }); } p.scroll = (p.scroll + if up { -56. } else { 56. }).clamp(0., p.full_h - p.h); p.dirty = true; }
+    pub fn pop_wheel(&mut self, up: bool) { let Some(p) = &mut self.pop else { return }; if matches!(p.kind, K::Volume) { return self.set_vol(self.vol.map_or(50, |v| v.0) + if up { 4 } else { -4 }); } if matches!(p.kind, K::Amb) { let v = self.cfg.snd_vol + if up { 5 } else { -5 }; return self.snd_set(v); } p.scroll = (p.scroll + if up { -56. } else { 56. }).clamp(0., p.full_h - p.h); p.dirty = true; }
     pub fn pop_char(&mut self, c: char) {
         let Some(p) = &mut self.pop else { return }; if c == '\u{1b}' { return self.close_pop(); } if !p.typing { return; } p.dirty = true;
         match c { '\u{8}' => { p.input.pop(); } '\r' => return self.pop_do(Pa::CityGo), c if !c.is_control() && p.input.chars().count() < 40 => p.input.push(c), _ => {} }
@@ -143,6 +149,7 @@ impl Ui {
         let mut done = true;
         match a {
             Pa::None => done = false, Pa::New(i) => { self.close_pop(); self.launch(&i) } Pa::Close(h) => for h in h { self.out.push(Act::Close(h)) }, Pa::Unpin(i) => self.remove(&i), Pa::Pin(k, n) => { self.pin_run(&k, n); self.save() }
+            Pa::Kill(i) => if let Some((n, w, ..)) = self.info(&i) { let p = self.exe_of(&i).unwrap_or_default(); self.out.push(Act::Kill(w.iter().map(|w| w.h).collect(), p, n)) },
             Pa::Show(h) => { self.close_pop(); self.out.push(Act::Activate(h)) } Pa::CloseOne(h) => { self.out.push(Act::Close(h)); if let Some(Pop { kind: K::Wins(w), dirty, .. }) = &mut self.pop { w.retain(|w| w.h != h); *dirty = true; done = w.is_empty(); } }
             Pa::Prof(d) => { let w: Vec<Win> = self.chrome_wins(&d).map(|w| w.0.clone()).collect(); self.close_pop(); match w.len() { 0 => self.out.push(Act::Profile(d)), 1 => self.out.push(Act::Activate(w[0].h)), _ => { self.open_pop(Pop::wins("more", w)); return; } } }
             Pa::App(id) => { let w = self.info(&id).map(|i| i.1).unwrap_or_default(); self.close_pop(); match w.len() { 0 => self.launch(&id), 1 => self.out.push(Act::Activate(w[0].h)), _ => { self.open_pop(Pop::wins("moreapps", w)); return; } } }
@@ -160,11 +167,12 @@ impl Ui {
         match a {
             Pa::Month(d) => { if let Some(Pop { kind: K::Cal(o), .. }) = &mut self.pop { *o += d; } return; } Pa::Mute => { if let Some(v) = &mut self.vol { v.1 = !v.1; } self.out.push(Act::Mute); return; }
             Pa::Vol => { let p = self.pop.as_mut().unwrap(); p.sliding = true; let x = p.mouse.unwrap_or((54., 0.)).0; return self.set_vol(((x - 54.) / 148. * 100.).round() as i32); }
+            Pa::AmbFlip => return self.snd_flip(), Pa::AmbVol => { let p = self.pop.as_mut().unwrap(); p.sliding = true; let x = p.mouse.unwrap_or((16., 0.)).0; return self.snd_set((((x - 16.) / 210. * 100.).round() as i32).max(1)); }
             Pa::CityBox => { self.pop.as_mut().unwrap().typing = true; return; } Pa::CityGo => { let s = self.pop.as_ref().unwrap().input.trim().to_string(); if !s.is_empty() { self.out.push(Act::City(s)); } return; }
             Pa::Count(n) => { while g.islands.len() > n { let l = g.islands.pop().unwrap(); g.islands.last_mut().unwrap().extend(l); } while g.islands.len() < n { let (i, _) = g.islands.iter().enumerate().max_by_key(|(_, a)| a.len()).unwrap(); let k = g.islands[i].len(); let t = g.islands[i].split_off((k + 1) / 2); g.islands.insert(i + 1, t); } }
             Pa::Size(s) => g.size = s.into(), Pa::Profs(n) => g.profs = n, Pa::Motion(m) => g.motion = m.into(), Pa::Light(m) => g.light = m.into(), Pa::Theme(t) => { g.theme = t.into(); g.daily = false; }
             Pa::Feat(f, n) => { for a in &mut g.islands { a.retain(|i| i != f); } if n >= 0 { g.islands[n as usize].push(f.into()); } }
-            Pa::Flip(k) => { let v = match k { "daily" => &mut g.daily, "scene" => &mut g.scene, "rain" => &mut g.rain, "replace" => &mut g.replace, "reserve" => &mut g.reserve, "wall" => &mut g.wall, _ => &mut g.autostart }; *v = !*v; if k == "wall" { let v = *v; self.out.push(Act::Wall(v)); } else if k == "autostart" { let v = *v; self.out.push(Act::Autostart(v)); } }
+            Pa::Flip(k) => { let v = match k { "daily" => &mut g.daily, "scene" => &mut g.scene, "rain" => &mut g.rain, "replace" => &mut g.replace, "reserve" => &mut g.reserve, "hide" => &mut g.hide, "wall" => &mut g.wall, _ => &mut g.autostart }; *v = !*v; if k == "wall" { let v = *v; self.out.push(Act::Wall(v)); } else if k == "autostart" { let v = *v; self.out.push(Act::Autostart(v)); } }
             _ => return,
         }
         self.save(); self.out.push(Act::System);

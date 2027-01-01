@@ -8,9 +8,18 @@ pub fn wide(s: impl AsRef<OsStr>) -> Vec<u16> { s.as_ref().encode_wide().chain([
 pub fn hw(h: isize) -> HWND { HWND(h as *mut _) }
 fn from_w(b: &[u16]) -> String { String::from_utf16_lossy(&b[..b.iter().position(|c| *c == 0).unwrap_or(b.len())]) }
 pub fn env(k: &str) -> String { std::env::var(k).unwrap_or_default() }
-pub fn data_dir() -> PathBuf { let p = PathBuf::from(env("APPDATA")).join("CuuLongDock"); let _ = std::fs::create_dir_all(&p); p }
-/// Bản đầu tên là DockDao: chép cài đặt và ảnh riêng sang chỗ mới, một lần.
-pub fn migrate() { let (old, new) = (PathBuf::from(env("APPDATA")).join("DockDao"), data_dir()); if new.join("dock.json").exists() || !old.join("dock.json").exists() { return; } let _ = std::fs::copy(old.join("dock.json"), new.join("dock.json")); if let Ok(d) = std::fs::read_dir(old.join("hinh-nen")) { let _ = std::fs::create_dir_all(wall_dir()); for e in d.flatten() { let _ = std::fs::copy(e.path(), wall_dir().join(e.file_name())); } } log("da chuyen cai dat tu DockDao"); }
+/// Có thư mục "du-lieu" nằm cạnh file exe thì cài đặt lưu ở đó, không thì lưu trong AppData.
+pub fn portable() -> Option<PathBuf> { let d = std::env::current_exe().ok()?.parent()?.join("du-lieu"); d.is_dir().then_some(d) }
+pub fn data_dir() -> PathBuf { let p = portable().unwrap_or_else(|| PathBuf::from(env("APPDATA")).join("CuuLongDock")); let _ = std::fs::create_dir_all(&p); p }
+/// Chuyển cài đặt từ chỗ cũ sang chỗ mới một lần, rồi dọn chỗ cũ. Chỉ xoá những file do chính dock tạo ra.
+pub fn migrate() {
+    let new = data_dir(); let app = PathBuf::from(env("APPDATA")); let read = |p: &Path| std::fs::read_to_string(p).ok().filter(|s| serde_json::from_str::<Cfg>(s).is_ok());
+    for old in ["CuuLongDock", "DockDao"].map(|n| app.join(n)) {
+        if old == new || !old.is_dir() { continue; } let walls: Vec<PathBuf> = std::fs::read_dir(old.join("hinh-nen")).map(|d| d.flatten().map(|e| e.path()).collect()).unwrap_or_default();
+        if !new.join("dock.json").exists() { let Some(j) = read(&old.join("dock.json")) else { continue }; if std::fs::write(new.join("dock.json"), &j).is_err() || read(&new.join("dock.json")).is_none() { log("khong chuyen duoc cai dat, giu nguyen cho cu"); return; } if !walls.is_empty() { let _ = std::fs::create_dir_all(wall_dir()); for f in &walls { let _ = std::fs::copy(f, wall_dir().join(f.file_name().unwrap())); } } log(format!("da chuyen cai dat tu {}", old.display())); }
+        if !walls.iter().all(|f| wall_dir().join(f.file_name().unwrap()).exists()) { continue; } for f in walls { let _ = std::fs::remove_file(f); } let _ = std::fs::remove_dir(old.join("hinh-nen")); for n in ["dock.json", "dock.tmp", "dock.log", "cua-so.txt", "nen-0.png", "nen-1.png"] { let _ = std::fs::remove_file(old.join(n)); } log(format!("don cho cu: {}", if std::fs::remove_dir(&old).is_ok() { "xong" } else { "con file khac, de lai" }));
+    }
+}
 pub fn log(s: impl AsRef<str>) { use std::io::Write; let p = data_dir().join("dock.log"); if std::fs::metadata(&p).map_or(false, |m| m.len() > 200_000) { let _ = std::fs::remove_file(&p); } if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(p) { let _ = writeln!(f, "{}", s.as_ref()); } }
 
 /* ---------- Cửa sổ ---------- */
@@ -78,9 +87,17 @@ unsafe fn win_aumid(h: HWND) -> String { SHGetPropertyStoreForWindow::<IProperty
 pub unsafe fn activate(h: HWND) { if !IsWindow(Some(h)).as_bool() { return; } if IsIconic(h).as_bool() { let _ = ShowWindowAsync(h, SW_RESTORE); } SwitchToThisWindow(h, true); let _ = SetForegroundWindow(h); }
 /// (có cửa sổ phóng to / chạm đáy, đang toàn màn hình)
 pub unsafe fn fg_state(fg: HWND, mon: &RECT, bottom: i32) -> (bool, bool) {
-    if fg.is_invalid() || !IsWindow(Some(fg)).as_bool() || IsIconic(fg).as_bool() || !IsWindowVisible(fg).as_bool() { return (false, false); } let c = class(fg); if matches!(c.as_str(), "Progman" | "WorkerW" | "Shell_TrayWnd" | "Windows.UI.Core.CoreWindow" | "XamlExplorerHostIslandWindow") { return (false, false); }
+    if fg.is_invalid() || !IsWindow(Some(fg)).as_bool() || IsIconic(fg).as_bool() || !IsWindowVisible(fg).as_bool() { return (false, false); } let c = class(fg); if matches!(c.as_str(), "Progman" | "WorkerW" | "Shell_TrayWnd" | "Windows.UI.Core.CoreWindow" | "XamlExplorerHostIslandWindow" | "#32769") || fg == GetDesktopWindow() || fg == GetShellWindow() { return (false, false); }
     let mut r = RECT::default(); let _ = GetWindowRect(fg, &mut r); if (r.left + r.right) / 2 < mon.left || (r.left + r.right) / 2 >= mon.right || (r.top + r.bottom) / 2 >= mon.bottom || (r.top + r.bottom) / 2 < mon.top { return (false, false); }
     let z = IsZoomed(fg).as_bool(); let cap = GetWindowLongW(fg, GWL_STYLE) as u32 & WS_CAPTION.0 == WS_CAPTION.0; let full = r.left <= mon.left && r.top <= mon.top && r.right >= mon.right && r.bottom >= mon.bottom && !(z && cap); (z || r.bottom > bottom, full)
+}
+/// Đường dẫn exe (chữ thường) và pid của mọi chương trình đang chạy.
+unsafe fn procs() -> Vec<(u32, String)> { use windows::Win32::System::ProcessStatus::*; let mut v = vec![0u32; 4096]; let mut n = 0; if EnumProcesses(v.as_mut_ptr(), (v.len() * 4) as u32, &mut n).is_err() { return vec![]; } v.truncate(n as usize / 4); v.into_iter().filter_map(|id| { let p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, id).ok()?; let mut b = [0u16; 1024]; let mut n = 1024; let ok = QueryFullProcessImageNameW(p, PROCESS_NAME_WIN32, PWSTR(b.as_mut_ptr()), &mut n).is_ok(); let _ = CloseHandle(p); ok.then(|| (id, String::from_utf16_lossy(&b[..n as usize]).to_lowercase())) }).collect() }
+pub unsafe fn running() -> std::collections::HashSet<String> { procs().into_iter().map(|p| p.1).collect() }
+/// Tắt ngang. Có cửa sổ thì chỉ tắt đúng chương trình đang giữ các cửa sổ đó; không có thì tắt mọi tiến trình của file exe này.
+pub unsafe fn kill(w: &[isize], exe: &str) -> bool {
+    let me = std::process::id(); let mut ids: Vec<u32> = if w.is_empty() { procs().into_iter().filter(|p| p.1 == exe).map(|p| p.0).collect() } else { w.iter().map(|h| pid(hw(*h))).collect() }; ids.sort(); ids.dedup(); let mut ok = !ids.is_empty();
+    for id in ids { if id == 0 || id == me { continue; } match OpenProcess(PROCESS_TERMINATE, false, id) { Ok(p) => { ok &= TerminateProcess(p, 1).is_ok(); let _ = CloseHandle(p); } Err(e) => ok &= e.code() == ERROR_INVALID_PARAMETER.to_hresult() } } ok
 }
 pub unsafe fn keys(n: &str) {
     let k: &[u16] = match n { "start" => &[0x5B], "quick" => &[0x5B, 0x41], "notify" => &[0x5B, 0x4E], "traykey" => &[0x5B, 0x42], "enter" => &[0x0D], "desktop" => &[0x5B, 0x44], "taskview" => &[0x5B, 0x09], "play" => &[0xB3], "next" => &[0xB0], _ => return };
@@ -217,8 +234,9 @@ pub fn worker(rx: std::sync::mpsc::Receiver<Job>, out: Out) {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
         for j in rx { match j {
             Job::Icon(k, s) => if let Some(p) = icon(&s) { out.put(Msg::Icon(k, p)) },
-            Job::Weather(c) => { if let Some(w) = get("api.open-meteo.com", &format!("/v1/forecast?latitude={}&longitude={}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max&forecast_days=4&timezone=auto", c.lat, c.lon)).and_then(|s| parse_weather(&c.name, &s)) { out.put(Msg::Weather(w)) } }
-            Job::City(q) => { let v = get("geocoding-api.open-meteo.com", &format!("/v1/search?count=1&language=vi&name={}", enc(&q))).and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok()); out.put(Msg::City(v.and_then(|v| { let x = &v["results"][0]; Some(City { name: x["name"].as_str()?.into(), lat: x["latitude"].as_f64()?, lon: x["longitude"].as_f64()? }) }))) }
+            Job::Weather(c) => { if let Some(w) = get("api.open-meteo.com", &format!("/v1/forecast?latitude={}&longitude={}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day,precipitation,cloud_cover&daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max&forecast_days=4&timezone=auto", c.lat, c.lon)).and_then(|s| parse_weather(&c.name, &s)) { out.put(Msg::Weather(w)) } }
+            Job::City(q) => { if let Some(c) = crate::core::places::find(&q) { out.put(Msg::City(Some(c))); continue; } let v = get("geocoding-api.open-meteo.com", &format!("/v1/search?count=10&language=vi&name={}", enc(&q))).and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok()); out.put(Msg::City(v.and_then(|v| { // Trùng tên nhiều nơi: ưu tiên chỗ đông dân, trung tâm tỉnh, và ở Việt Nam
+                let x = v["results"].as_array()?.iter().enumerate().max_by_key(|(i, x)| x["population"].as_i64().unwrap_or(0) + if x["country_code"] == "VN" { 300_000 } else { 0 } + if x["feature_code"].as_str().map_or(false, |f| f.starts_with("PPLA") || f == "PPLC") { 150_000 } else { 0 } - *i as i64)?.1; Some(City { name: x["name"].as_str()?.into(), lat: x["latitude"].as_f64()?, lon: x["longitude"].as_f64()? }) }))) }
             Job::Launch(p) => { let ok = if let Some((e, a)) = split_cmd(&p.launch) { open(&e, &a) } else if p.aumid.is_empty() { open(&p.launch, "") } else { open("explorer.exe", &format!("shell:AppsFolder\\{}", p.aumid)) }; if !ok { log(format!("khong mo duoc {}", p.launch)); out.put(Msg::Toast(format!("Không mở được {}", p.name))) } }
             Job::Profile(d) => if let Some(e) = chrome_exe() { open(&e, &format!("--profile-directory=\"{}\"", d.replace('"', ""))); },
             Job::OpenWith(e, f) => { let a: Vec<String> = f.iter().map(|x| format!("\"{x}\"")).collect(); open(&e, &a.join(" ")); }
@@ -226,7 +244,7 @@ pub fn worker(rx: std::sync::mpsc::Receiver<Job>, out: Out) {
             Job::Import => out.put(Msg::Pins(taskbar_pins())),
             // Vẽ lâu cỡ một hai giây nên chạy riêng, không giữ chân các việc khác
             Job::Wall(th, li, m, (w, h), n) => { let out = out.clone(); std::thread::spawn(move || { let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED); let _ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL); let Some(p) = custom_wall(m, w, h).or_else(|| crate::core::wall::render(&th, &li, m[0], m[1], m[2], w, h)) else { return };
-                if let Some(old) = wall_get() { if !["\\DockDao\\nen-", "\\CuuLongDock\\nen-"].iter().any(|k| old.contains(k)) { out.put(Msg::WallOld(if old.is_empty() { "-".into() } else { old })); } } let f = data_dir().join(format!("nen-{}.png", n % 2)); if p.save_png(&f).is_ok() { drop(p); if !wall_set(&f.to_string_lossy()) { log("khong dat duoc hinh nen"); } } }); }
+                if let Some(old) = wall_get() { if !["\\DockDao\\nen-", "\\CuuLongDock\\nen-", "\\du-lieu\\nen-"].iter().any(|k| old.contains(k)) { out.put(Msg::WallOld(if old.is_empty() { "-".into() } else { old })); } } let f = data_dir().join(format!("nen-{}.png", n % 2)); if p.save_png(&f).is_ok() { drop(p); if !wall_set(&f.to_string_lossy()) { log("khong dat duoc hinh nen"); } } }); }
             Job::WallOff(old) => if old == "-" { if let Ok(d) = CoCreateInstance::<_, IDesktopWallpaper>(&DesktopWallpaper, None, CLSCTX_ALL) { let _ = d.Enable(false); } } else { wall_set(&old); }
             Job::OpenBin => { open("explorer.exe", "shell:RecycleBinFolder"); } Job::TaskMgr => { open(&(env("SystemRoot") + "\\System32\\Taskmgr.exe"), ""); }
             Job::Profiles => { let d = chrome_dir(); out.put(Msg::Profiles(chrome_profiles().into_iter().map(|(k, n)| { let p = std::fs::read(d.join(&k).join("Google Profile Picture.png")).ok().and_then(|b| decode(&b)); (k, n, p) }).collect())) }
