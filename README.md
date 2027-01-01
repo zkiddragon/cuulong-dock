@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  Windows 10/11 64-bit &nbsp;·&nbsp; Rust &nbsp;·&nbsp; Một file ~3 MB / single ~3 MB exe &nbsp;·&nbsp; MIT &nbsp;·&nbsp; Beta
+  Windows 10/11 64-bit &nbsp;·&nbsp; Rust &nbsp;·&nbsp; Một file ~5 MB / single ~5 MB exe &nbsp;·&nbsp; MIT &nbsp;·&nbsp; Beta
 </p>
 
 <p align="center"><img src="docs/day.webp" alt="Một ngày trên sông, từ 5 giờ sáng tới 11 giờ đêm / A day on the river, 5 am to 11 pm"></p>
@@ -49,6 +49,12 @@ Chọn một cảnh, hoặc để dock tự đổi mỗi ngày.
 - Báo khi app gọi chú ý
 - Mở các app nằm ẩn trong khay hệ thống
 - Điều khiển nhạc đang phát và âm lượng
+- Chuột phải để đóng hoặc buộc tắt app, kể cả app chạy ngầm
+- Tự ẩn khi có cửa sổ phóng to (tùy chọn)
+
+**Tiếng sông nước thật**
+
+Tiếng ghe máy, ghe gỗ kẽo kẹt, chim, dế, ễnh ương và nước đều là bản thu ngoài đời. Ghe chạy từ trái qua phải thì tiếng cũng chạy từ loa trái qua loa phải. Một nút để bật tắt, chuột phải để chỉnh to nhỏ.
 
 ### Cài đặt
 
@@ -67,7 +73,7 @@ Không tài khoản, không quảng cáo, không thu thập dữ liệu.
 
 - **Gửi ra mạng:** chỉ tọa độ hoặc tên thành phố bạn chọn, tới [Open-Meteo](https://open-meteo.com) để lấy thời tiết.
 - **Đọc trên máy:** cửa sổ đang mở, app đã ghim, bài nhạc đang phát, tên và ảnh profile Chrome. Không đọc mật khẩu, cookie hay lịch sử duyệt web.
-- **Lưu tại** `%APPDATA%\CuuLongDock`. Trong đó có đường dẫn app và tên chương trình trên máy bạn, nên đừng đăng nguyên thư mục này khi báo lỗi.
+- **Lưu tại** `%APPDATA%\CuuLongDock`, hoặc trong thư mục `du-lieu` nếu bạn tạo thư mục đó cạnh file exe. Trong đó có đường dẫn app và tên chương trình trên máy bạn, nên đừng đăng nguyên thư mục này khi báo lỗi.
 
 ### Chưa có
 
@@ -88,6 +94,9 @@ Your taskbar, turned into boats moored on the Mekong. Each one carries a group: 
 - **Every open window,** minimized ones included, with thumbnails on hover
 - **Drag to pin** icons, files or folders from outside
 - **Attention alerts** and a button for apps hidden in the system tray
+- **Right-click to close** or force-quit an app, background ones included
+- **Optional auto-hide** when a window is maximized
+- **Real river sounds:** boats, birds, crickets, bullfrogs and water, all field recordings, panned left to right as each boat passes
 - **Widgets:** now playing, volume, weather, Vietnamese lunar calendar, timer, CPU and RAM
 
 The interface is in Vietnamese only for now.
@@ -109,7 +118,7 @@ No account, no ads, no data collection.
 
 - **Sent online:** only the coordinates or name of the city you choose, to [Open-Meteo](https://open-meteo.com) for the weather.
 - **Read on your PC:** open windows, pinned apps, the current track, and Chrome profile names and pictures. Never passwords, cookies or browsing history.
-- **Stored in** `%APPDATA%\CuuLongDock`. It contains app paths and program names from your PC, so don't post the whole folder in a bug report.
+- **Stored in** `%APPDATA%\CuuLongDock`, or in a `du-lieu` folder if you create one next to the exe. It contains app paths and program names from your PC, so don't post the whole folder in a bug report.
 
 ### Not there yet
 
@@ -134,6 +143,7 @@ cargo build --release
 
 - Font [Be Vietnam Pro](https://github.com/bettergui/BeVietnamPro), SIL OFL 1.1 (`assets/OFL.txt`)
 - Lịch âm theo thuật toán của Hồ Ngọc Đức · Lunar calendar based on Hồ Ngọc Đức's algorithm
+- Âm thanh · Sounds: tiếng ghe máy của [kevp888](https://freesound.org/s/441215) (CC BY 4.0, đã cắt và lọc · trimmed and filtered); tiếng ễnh ương của [Inspector](https://commons.wikimedia.org/wiki/File:Banded_Bull_Frog_Call.ogg) (CC BY-SA 3.0, đã chỉnh · modified); các tiếng còn lại thuộc CC0 hoặc phạm vi công cộng · the rest are CC0 or public domain. Xem · See [`assets/am/NGUON.md`](assets/am/NGUON.md)
 - Thời tiết · Weather: [Open-Meteo](https://open-meteo.com), CC BY 4.0
 
 MIT © 2026 KidDragon
