@@ -5,7 +5,7 @@ use std::{io::Cursor, sync::{Arc, Mutex}, time::Duration};
 use windows::Win32::Media::Audio::*;
 
 pub const N: usize = crate::core::scene::VOICES;
-static FILES: [&[u8]; N] = [include_bytes!("../assets/am/nuoc.ogg"), include_bytes!("../assets/am/chim.ogg"), include_bytes!("../assets/am/de.ogg"), include_bytes!("../assets/am/ghe.ogg"), include_bytes!("../assets/am/may.ogg"), include_bytes!("../assets/am/enhuong.ogg"), include_bytes!("../assets/am/enhuong2.ogg")];
+static FILES: [&[u8]; N] = [include_bytes!("../assets/sounds/river-water.ogg"), include_bytes!("../assets/sounds/birds.ogg"), include_bytes!("../assets/sounds/crickets.ogg"), include_bytes!("../assets/sounds/wooden-boat.ogg"), include_bytes!("../assets/sounds/motorboat.ogg"), include_bytes!("../assets/sounds/bullfrogs-left.ogg"), include_bytes!("../assets/sounds/bullfrogs-right.ogg")];
 const RATE: u32 = 32000; const LEN: usize = 2560; // 80 ms
 
 struct Voice { f: &'static [u8], r: Option<OggStreamReader<Cursor<&'static [u8]>>>, buf: Vec<i16>, at: usize, l: f32, rr: f32 }

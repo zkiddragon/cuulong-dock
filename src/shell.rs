@@ -5,7 +5,7 @@ use std::{cell::RefCell, rc::Rc, sync::{atomic::{AtomicBool, AtomicU32, Ordering
 use windows::{core::*, Win32::{System::{Ole::*, SystemServices::*}, Foundation::*, Graphics::{Dwm::*, Gdi::*}, System::{Com::*, LibraryLoader::*, Threading::*}, UI::{Accessibility::*, Controls::*, HiDpi::*, Input::KeyboardAndMouse::*, Shell::*, WindowsAndMessaging::*}}};
 
 // Tên lớp cửa sổ và mutex giữ nguyên từ bản đầu (DockDao) để bản mới nhận ra và thay được bản cũ.
-const WM_DATA: u32 = WM_APP + 1; const WM_OPEN: u32 = WM_APP + 2; const WM_BAR: u32 = WM_APP + 3; const WM_TRAY: u32 = WM_APP + 4; const WM_FRAME: u32 = WM_APP + 5; const WM_VER: u32 = WM_APP + 9; const VER: isize = 10;
+const WM_DATA: u32 = WM_APP + 1; const WM_OPEN: u32 = WM_APP + 2; const WM_BAR: u32 = WM_APP + 3; const WM_TRAY: u32 = WM_APP + 4; const WM_FRAME: u32 = WM_APP + 5; const WM_VER: u32 = WM_APP + 9; const VER: isize = 11;
 const T_SEC: usize = 2; const T_WIN: usize = 3; const T_HOVER: usize = 4; const T_EDGE: usize = 5;
 
 struct PaceIn { fps: AtomicU32, done: AtomicBool }
