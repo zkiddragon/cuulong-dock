@@ -58,7 +58,7 @@ Tiếng ghe máy, ghe gỗ kẽo kẹt, chim, dế, ễnh ương và nước đ�
 
 ### Cài đặt
 
-1. Tải `CuuLongDock.zip` ở mục [Releases](../../releases) rồi giải nén.
+1. Tải file `.zip` ở mục [Releases](../../releases) rồi giải nén.
 2. Mở `CuuLongDock.exe` là chạy, không cần cài.
 3. Chuột phải vào dock để tùy chỉnh.
 
@@ -103,7 +103,7 @@ The interface is in Vietnamese only for now.
 
 ### Install
 
-1. Download `CuuLongDock.zip` from [Releases](../../releases) and extract it.
+1. Download the `.zip` from [Releases](../../releases) and extract it.
 2. Run `CuuLongDock.exe`. There is nothing to install.
 3. Right-click the dock to customize it.
 
@@ -137,13 +137,14 @@ cargo build --release
 | `src/scene.rs`, `art/mientay.js` | Ghe, sông, ánh sáng · Boats, river, light |
 | `src/ui.rs`, `src/pop.rs` | Bố cục, kéo thả, menu · Layout, drag and drop, menus |
 | `src/sys.rs`, `src/shell.rs` | Gọi Windows · Windows integration |
+| `src/audio.rs`, `assets/sounds` | Tiếng sông nước · River sounds |
 | `examples/readme.rs` | Vẽ ảnh trong trang này, dùng icon và tên mẫu · Renders the images on this page, with sample icons and names |
 
 ## Ghi công · Credits
 
 - Font [Be Vietnam Pro](https://github.com/bettergui/BeVietnamPro), SIL OFL 1.1 (`assets/OFL.txt`)
 - Lịch âm theo thuật toán của Hồ Ngọc Đức · Lunar calendar based on Hồ Ngọc Đức's algorithm
-- Âm thanh · Sounds: tiếng ghe máy của [kevp888](https://freesound.org/s/441215) (CC BY 4.0, đã cắt và lọc · trimmed and filtered); tiếng ễnh ương của [Inspector](https://commons.wikimedia.org/wiki/File:Banded_Bull_Frog_Call.ogg) (CC BY-SA 3.0, đã chỉnh · modified); các tiếng còn lại thuộc CC0 hoặc phạm vi công cộng · the rest are CC0 or public domain. Xem · See [`assets/am/NGUON.md`](assets/am/NGUON.md)
+- Âm thanh · Sounds: tiếng ghe máy của [kevp888](https://freesound.org/s/441215) (CC BY 4.0, đã cắt và lọc · trimmed and filtered); tiếng ễnh ương của [Inspector](https://commons.wikimedia.org/wiki/File:Banded_Bull_Frog_Call.ogg) (CC BY-SA 3.0, đã chỉnh · modified); các tiếng còn lại thuộc CC0 hoặc phạm vi công cộng · the rest are CC0 or public domain. Xem · See [`assets/sounds/CREDITS.md`](assets/sounds/CREDITS.md)
 - Thời tiết · Weather: [Open-Meteo](https://open-meteo.com), CC BY 4.0
 
 MIT © 2026 KidDragon
