@@ -58,8 +58,8 @@ Tiếng ghe máy, ghe gỗ kẽo kẹt, chim, dế, ễnh ương và nước đ�
 
 ### Cài đặt
 
-1. Tải `CuuLongDock.exe` ở mục [Releases](../../releases).
-2. Mở lên là chạy, không cần cài.
+1. Tải `CuuLongDock.zip` ở mục [Releases](../../releases) rồi giải nén.
+2. Mở `CuuLongDock.exe` là chạy, không cần cài.
 3. Chuột phải vào dock để tùy chỉnh.
 
 > [!NOTE]
@@ -103,8 +103,8 @@ The interface is in Vietnamese only for now.
 
 ### Install
 
-1. Download `CuuLongDock.exe` from [Releases](../../releases).
-2. Run it. There is nothing to install.
+1. Download `CuuLongDock.zip` from [Releases](../../releases) and extract it.
+2. Run `CuuLongDock.exe`. There is nothing to install.
 3. Right-click the dock to customize it.
 
 > [!NOTE]
