@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b3f8c"/><stop offset=".38" stop-color="#e0647a"/><stop offset=".66" stop-color="#ffb066"/></linearGradient>
+<linearGradient id="hull" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a8633a"/><stop offset="1" stop-color="#5f331d"/></linearGradient>
+<linearGradient id="w1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2fa39a"/><stop offset="1" stop-color="#125a63"/></linearGradient>
+<clipPath id="r"><rect width="512" height="512" rx="116"/></clipPath>
+<clipPath id="h"><path id="hp" d="M44 218Q64 252 104 252H352Q420 250 462 160Q474 262 424 352Q408 384 372 384H134Q92 384 72 342Q48 292 44 218Z"/></clipPath>
+</defs>
+<g clip-path="url(#r)">
+<rect width="512" height="512" fill="url(#sky)"/>
+<circle cx="222" cy="176" r="86" fill="#ffe08a"/>
+<path d="M0 330V268Q60 238 128 262T262 256T400 258T512 246V330Z" fill="#7a3b62" opacity=".55"/>
+<rect y="318" width="512" height="194" fill="#1d7f80"/>
+<g clip-path="url(#h)">
+<path d="M44 218Q64 252 104 252H352Q420 250 462 160Q474 262 424 352Q408 384 372 384H134Q92 384 72 342Q48 292 44 218Z" fill="url(#hull)"/>
+<path d="M480 120V400H368Q400 330 392 226Z" fill="#c8362f"/>
+<path d="M368 400Q400 330 390 220" fill="none" stroke="#ffd27a" stroke-width="9"/>
+<path d="M44 218Q64 252 104 252H352Q420 250 462 160" fill="none" stroke="#ffd27a" stroke-width="30"/>
+</g>
+<g transform="rotate(-20 426 268)"><ellipse cx="426" cy="268" rx="18" ry="14" fill="#fff"/><circle cx="428" cy="268" r="8.500" fill="#1b1b22"/></g>
+<rect x="98" y="280" width="68" height="68" rx="19" fill="#ffc94d"/><rect x="186" y="280" width="68" height="68" rx="19" fill="#3fc6b4"/><rect x="274" y="280" width="68" height="68" rx="19" fill="#ff8a6b"/>
+<path d="M0 384Q43 356 86 384T171 384T256 384T341 384T427 384T512 384V512H0Z" fill="url(#w1)"/>
+<path d="M0 384Q43 356 86 384T171 384T256 384T341 384T427 384T512 384" fill="none" stroke="#c9fff0" stroke-width="9"/>
+<path d="M-43 440Q0 418 43 440T128 440T213 440T299 440T384 440T469 440T555 440V512H-43Z" fill="#0d4650" opacity=".65"/>
+</g></svg>
