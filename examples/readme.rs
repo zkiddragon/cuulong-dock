@@ -12,7 +12,7 @@ const ICONS: [(&str, &str); 6] = [
 ];
 fn setup(theme: &str, sw: f32, s: f32) -> Ui {
     let pins = ICONS.map(|(n, _)| Pin { key: format!("c:\\{n}.exe"), name: n.into(), launch: "x".into(), icon: n.into(), ..Default::default() }).to_vec();
-    let mut c = Cfg::first(pins, true); c.theme = theme.into(); c.rain = false;
+    let mut c = Cfg::first(pins, true); c.theme = theme.into(); c.rain = false; c.snd = true;
     let mut u = Ui::new(c, sw, s);
     u.profiles = [("Default", "An"), ("Profile 1", "Bình"), ("Profile 2", "Mai"), ("Profile 3", "Tâm")].map(|p| Profile { dir: p.0.into(), name: p.1.into(), pic: None }).to_vec();
     let w = |n: &str, act: bool| App { key: format!("c:\\{}.exe", n), path: format!("C:\\{n}.exe"), name: n.into(), active: act as isize, wins: vec![Win { h: 1, title: n.into(), prof: String::new() }], ..Default::default() };
